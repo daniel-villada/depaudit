@@ -1,5 +1,5 @@
 {
-  "name": "depaudit",
+  "name": "@daniel-villada/depaudit",
   "version": "1.0.0",
   "description": "Audit npm and Composer lockfiles against OSV, with a cooldown policy for freshly published versions",
   "homepage": "https://github.com/daniel-villada/depaudit#readme",
