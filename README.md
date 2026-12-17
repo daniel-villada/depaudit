@@ -9,9 +9,9 @@ depaudit audits the dependencies of npm and Composer projects. It reads `package
 
 There are no runtime dependencies. It needs Node.js 20 or newer.
 
-## Status of this project
+## Installation
 
-depaudit is not published to npm yet. For now, run it from a clone:
+The package is being published to npm as `@daniel-villada/depaudit`. Until that release is confirmed on the registry, install from a clone:
 
 ```bash
 git clone git@github.com:daniel-villada/depaudit.git
@@ -21,6 +21,14 @@ depaudit --version
 ```
 
 To remove it, run `npm unlink -g depaudit` from the same folder.
+
+Once published, install it globally with:
+
+```bash
+npm i -g @daniel-villada/depaudit
+```
+
+The command stays `depaudit` under either method.
 
 ## Usage
 
