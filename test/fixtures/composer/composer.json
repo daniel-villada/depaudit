@@ -1,0 +1,4 @@
+{
+  "require": { "monolog/monolog": "^3.5" },
+  "require-dev": { "phpunit/phpunit": "^10.5" }
+}

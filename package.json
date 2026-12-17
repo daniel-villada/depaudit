@@ -1,0 +1,47 @@
+{
+  "name": "depaudit",
+  "version": "1.0.0",
+  "description": "Audit npm and Composer lockfiles against OSV, with a cooldown policy for freshly published versions",
+  "homepage": "https://github.com/daniel-villada/depaudit#readme",
+  "bugs": {
+    "url": "https://github.com/daniel-villada/depaudit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daniel-villada/depaudit.git"
+  },
+  "keywords": [
+    "security",
+    "audit",
+    "dependencies",
+    "npm",
+    "composer",
+    "osv",
+    "purl",
+    "sbom",
+    "supply-chain",
+    "cli"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "depaudit": "bin/depaudit.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

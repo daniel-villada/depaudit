@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>depaudit · auditoría de dependencias npm y Composer</title>
+<meta name="description" content="Audita package-lock.json y composer.lock contra OSV, con política de cooldown de 48 h para versiones recién publicadas.">
+<style>
+:root{--bg:#0b0d12;--panel:#13161e;--panel2:#1a1f2a;--line:#262c3a;--text:#e7e9ef;--muted:#9099ad;--accent:#3ddc97;--red:#f15b5b;--yellow:#f0b429;--magenta:#d670d6;--cyan:#4fc3d9;--gray:#7b8494}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:rgba(11,13,18,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{font-weight:700;letter-spacing:.2px;color:var(--text)}
+.brand span{color:var(--accent)}
+.nav-links{display:flex;gap:22px;font-size:14px;color:var(--muted)}
+.nav-links a{color:var(--muted)}
+.btn{display:inline-block;padding:11px 18px;border-radius:9px;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--panel)}
+.btn.primary{background:var(--accent);color:#06140e;border-color:var(--accent)}
+.btn:hover{text-decoration:none;filter:brightness(1.1)}
+
+/* hero */
+.hero{padding:88px 0 56px;text-align:center}
+.eyebrow{display:inline-block;font-size:13px;color:var(--accent);border:1px solid #1f4a3a;background:#0f2220;padding:4px 12px;border-radius:999px;margin-bottom:22px}
+h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;margin:0 0 18px;letter-spacing:-.02em}
+.lead{font-size:19px;color:var(--muted);max-width:720px;margin:0 auto 34px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.install-mini{margin:26px auto 0;max-width:560px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;text-align:left;font-size:14px;color:var(--muted)}
+.install-mini code{color:var(--text)}
+
+/* terminal mock */
+.term{margin:56px auto 0;max-width:880px;background:#0a0c10;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);text-align:left}
+.term-bar{background:var(--panel2);padding:10px 14px;display:flex;gap:7px;align-items:center}
+.term-bar i{width:11px;height:11px;border-radius:50%;display:block}
+.term-bar span{margin-left:10px;color:var(--muted);font-size:13px}
+.term pre{margin:0;padding:18px 20px;font-size:13.5px;line-height:1.55;overflow:auto;color:#cdd3df}
+.c-r{color:var(--red)} .c-y{color:var(--yellow)} .c-m{color:var(--magenta)} .c-c{color:var(--cyan)} .c-g{color:var(--gray)} .c-gr{color:var(--accent)} .c-b{font-weight:700;color:#fff}
+
+/* sections */
+section.block{padding:72px 0;border-top:1px solid var(--line)}
+h2{font-size:32px;margin:0 0 12px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 38px;max-width:680px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:18px;margin-bottom:14px;background:var(--panel2)}
+
+/* states */
+.states{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.state{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:18px 20px}
+.state b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--c);margin-bottom:6px}
+.state p{margin:0;color:var(--muted);font-size:15px}
+
+/* install */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:var(--panel);color:var(--muted);border:1px solid var(--line);padding:9px 16px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600}
+.tabs button.on{color:var(--text);border-color:var(--accent);background:#0f2220}
+.panel{display:none}
+.panel.on{display:block}
+.codebox{position:relative;background:#0a0c10;border:1px solid var(--line);border-radius:12px;padding:18px 20px;overflow:auto}
+.codebox pre{margin:0;font-size:14px;color:#e2e6ef}
+.codebox .p{color:var(--accent);user-select:none}
+.note{color:var(--muted);font-size:14px;margin:12px 2px 0}
+.platforms{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.pill{font-size:13px;border:1px solid var(--line);background:var(--panel);padding:5px 11px;border-radius:999px;color:var(--muted)}
+
+/* flags table */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td code{color:var(--cyan);font-size:13.5px}
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:auto}
+
+/* ci */
+.ci{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center}
+@media (max-width:820px){.ci{grid-template-columns:1fr}.nav-links{display:none}}
+.ci p{color:var(--muted)}
+.soon{display:inline-block;font-size:12px;font-weight:700;color:var(--yellow);border:1px solid #5a4a18;background:#1d1807;padding:3px 9px;border-radius:6px;margin-left:6px;vertical-align:middle}
+
+footer{padding:36px 0 60px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#">dep<span>audit</span></a>
+    <div class="nav-links">
+      <a href="#que">Qué hace</a>
+      <a href="#estados">Estados</a>
+      <a href="#instalar">Instalar</a>
+      <a href="#uso">Uso</a>
+      <a href="#ci">CI</a>
+    </div>
+    <a class="btn" href="#instalar">Instalar</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Open source · Node.js 20+ · sin dependencias</span>
+    <h1>Audita tus dependencias<br>antes de que te muerdan.</h1>
+    <p class="lead">
+      Lee tu <code>package-lock.json</code> y <code>composer.lock</code>, incluidas las transitivas,
+      cruza cada versión exacta contra <strong>OSV</strong> y avisa si una versión recién publicada
+      debería esperar 48 horas antes de adoptarse.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#instalar">Cómo instalarlo</a>
+      <a class="btn" href="#uso">Ver ejemplos</a>
+    </div>
+    <div class="install-mini">Hoy se instala desde el código fuente (ver <a href="#instalar">Instalar</a>). Homebrew, npm y los scripts llegarán próximamente.</div>
+
+    <div class="term" aria-label="Ejemplo de salida en terminal">
+      <div class="term-bar"><i style="background:#f15b5b"></i><i style="background:#f0b429"></i><i style="background:#3ddc97"></i><span>~/mi-app — depaudit</span></div>
+<pre><span class="c-b">$ depaudit --path .</span>
+<span class="c-g">Lockfiles: package-lock.json, composer.lock · Paquetes: 312 (directos 24, transitivos 288)</span>
+
+<span class="c-b">Resumen</span>
+  <span class="c-r">✖</span> CRITICAL_FIX_NOW         1
+  <span class="c-y">▲</span> UPGRADE_RECOMMENDED      3
+  <span class="c-c">⏳</span> HOLD_COOLDOWN             1
+  <span class="c-gr">✔</span> OK                      307
+
+<span class="c-r">── ✖ Crítico: corregir ya (1) ───────────────────────────────</span>
+  <span class="c-r">✖</span> <span class="c-b">lodash@4.17.15</span>  directa  <span class="c-r">[CRITICAL]</span>  <span class="c-g">CVE-2021-23337 · GHSA-35jh-r3h4-6jhm</span>
+      <span class="c-g">pkg:npm/lodash@4.17.15</span>
+      → Corregir ya (ignora cooldown). Actualizar a 4.17.21.
+
+<span class="c-y">── ▲ Actualización recomendada (3) ──────────────────────────────</span>
+  <span class="c-y">▲</span> <span class="c-b">phpunit/phpunit@10.5.0</span>  transitiva, dev  <span class="c-y">[MEDIUM]</span>  <span class="c-g">CVE-2026-24765</span>
+      → Actualizar a 10.5.62 (mínima versión parcheada).
+
+<span class="c-c">── ⏳ En cooldown (versión reciente) (1) ─────────────────────────</span>
+  <span class="c-c">⏳</span> <span class="c-b">left-pad@1.3.1</span>  directa
+      → Esperar 31.4 h (publicada hace 16.6 h) o mantener la versión anterior.
+
+<span class="c-g">Ventana de cooldown: 48.0 h. Detalle completo: --format json | --format html</span></pre>
+    </div>
+  </div>
+</header>
+
+<section class="block" id="que">
+  <div class="wrap">
+    <h2>Qué hace</h2>
+    <p class="sub">Pensado para responder una sola pregunta: <em>¿qué tengo que tocar hoy?</em> Sin ruido de 500 CVE ilegibles ni alarmas por versiones que aún no han madurado.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">01</div><h3>Lee lockfiles reales</h3><p>npm (v1, v2, v3) y Composer. Incluye transitivas y marca cuáles son directas, dev o de producción.</p></div>
+      <div class="card"><div class="ico">02</div><h3>PURL en todo</h3><p>Cada paquete se identifica como <code>pkg:npm/…</code> o <code>pkg:composer/…</code>, listo para cruzar con otras herramientas SBOM.</p></div>
+      <div class="card"><div class="ico">03</div><h3>OSV + severidad real</h3><p>Consulta el batch de OSV con caché local. Calcula CVSS v3 cuando el advisory no trae severidad, y detecta paquetes maliciosos.</p></div>
+      <div class="card"><div class="ico">04</div><h3>Cooldown de 48 h</h3><p>Una versión nueva sin alertas críticas se retiene. Si hay un fix crítico, el cooldown se ignora automáticamente.</p></div>
+      <div class="card"><div class="ico">05</div><h3>Reporte HTML</h3><p>Un archivo autocontenido con pestañas, filtros y el desglose de CVE por severidad, sin servidor ni dependencias externas.</p></div>
+      <div class="card"><div class="ico">06</div><h3>Pensado para CI</h3><p><code>--fail-on critical | high | cooldown</code> devuelve códigos de salida claros. Un GitHub Action llegará pronto.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="estados">
+  <div class="wrap">
+    <h2>Estados y qué hacer con cada uno</h2>
+    <p class="sub">Cada paquete recibe un único estado y una acción concreta.</p>
+    <div class="states">
+      <div class="state" style="--c:var(--red)"><b>CRITICAL_FIX_NOW</b><p>Crítica o maliciosa. Actualiza ya; el cooldown no aplica.</p></div>
+      <div class="state" style="--c:var(--yellow)"><b>UPGRADE_RECOMMENDED</b><p>Alta o media con parche. Te indica la versión mínima segura.</p></div>
+      <div class="state" style="--c:var(--magenta)"><b>NO_FIX_AVAILABLE</b><p>Alta o media sin parche publicado. Toca mitigar o reemplazar.</p></div>
+      <div class="state" style="--c:var(--cyan)"><b>HOLD_COOLDOWN</b><p>Versión de menos de 48 h sin alertas graves. Muestra cuántas horas faltan.</p></div>
+      <div class="state" style="--c:var(--gray)"><b>UNVERIFIED</b><p>OSV no respondió. Vuelve a ejecutar más tarde.</p></div>
+      <div class="state" style="--c:var(--accent)"><b>OK</b><p>Sin acción. Se agrupa en su propia pestaña del reporte.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="instalar">
+  <div class="wrap">
+    <h2>Instalar</h2>
+    <p class="sub">Elige tu sistema. Todas las vías dejan el comando <code>depaudit</code> disponible en tu PATH.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="on" data-t="hoy">Hoy · desde el código</button>
+      <button data-t="brew">Homebrew · próximamente</button>
+      <button data-t="npm">npm · próximamente</button>
+      <button data-t="bash">bash · próximamente</button>
+      <button data-t="ps">PowerShell · próximamente</button>
+    </div>
+
+    <div class="panel on" id="p-hoy">
+      <div class="codebox"><pre><span class="p">$ </span>git clone https://github.com/TU-USUARIO/depaudit.git
+<span class="p">$ </span>cd depaudit
+<span class="p">$ </span>npm link          <span class="c-g"># deja "depaudit" en tu PATH</span>
+<span class="p">$ </span>depaudit --version</pre></div>
+      <p class="note">Requiere Node.js 20 o superior. Para desinstalar: <code>npm unlink -g depaudit</code>.</p>
+    </div>
+
+    <div class="panel" id="p-brew">
+      <div class="codebox"><pre><span class="c-g"># Aún no disponible. Planeado:</span>
+<span class="p">$ </span>brew install TU-USUARIO/tap/depaudit</pre></div>
+      <p class="note">Requiere crear antes un repositorio <code>homebrew-tap</code> con la fórmula.</p>
+    </div>
+
+    <div class="panel" id="p-npm">
+      <div class="codebox"><pre><span class="c-g"># Aún no publicado en npm. Planeado:</span>
+<span class="p">$ </span>npm i -g depaudit</pre></div>
+      <p class="note">Hasta publicarlo, este comando no instala nada.</p>
+    </div>
+
+    <div class="panel" id="p-bash">
+      <div class="codebox"><pre><span class="c-g"># Aún no existe el script. Planeado:</span>
+<span class="p">$ </span>curl -fsSL https://TU-DOMINIO/install.sh | sh</pre></div>
+      <p class="note">Hasta alojar el script, esta URL no responde.</p>
+    </div>
+
+    <div class="panel" id="p-ps">
+      <div class="codebox"><pre><span class="c-g"># Aún no existe el script. Planeado:</span>
+<span class="p">PS&gt; </span>irm https://TU-DOMINIO/install.ps1 | iex</pre></div>
+      <p class="note">Hasta alojar el script, esta URL no responde.</p>
+    </div>
+
+    <div class="platforms">
+      <span class="pill">macOS arm64 / x64</span>
+      <span class="pill">Linux x64 / arm64</span>
+      <span class="pill">Windows x64</span>
+      <span class="pill">Node.js 20+</span>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="uso">
+  <div class="wrap">
+    <h2>Uso</h2>
+    <p class="sub">Analiza una carpeta o un lockfile concreto. Exporta a HTML, JSON o terminal.</p>
+    <div class="codebox"><pre><span class="p">$ </span>depaudit                                  <span class="c-g"># carpeta actual</span>
+<span class="p">$ </span>depaudit --path ./mi-app --cooldown-hours 72
+<span class="p">$ </span>depaudit --path ./mi-app --html reporte.html   <span class="c-g"># terminal + HTML</span>
+<span class="p">$ </span>depaudit --format json > audit.json
+<span class="p">$ </span>depaudit --path . --fail-on critical         <span class="c-g"># para CI: sale con 1 si hay algo crítico</span></pre></div>
+
+    <div class="tablewrap" style="margin-top:28px">
+      <table>
+        <thead><tr><th>Opción</th><th>Descripción</th><th>Por defecto</th></tr></thead>
+        <tbody>
+          <tr><td><code>--path &lt;ruta&gt;</code></td><td>Carpeta con lockfiles o ruta a un lockfile.</td><td>.</td></tr>
+          <tr><td><code>--cooldown-hours &lt;n&gt;</code></td><td>Ventana de cooldown para versiones nuevas.</td><td>48</td></tr>
+          <tr><td><code>--format &lt;terminal|json|html&gt;</code></td><td>Formato de salida.</td><td>terminal</td></tr>
+          <tr><td><code>--html &lt;archivo&gt;</code></td><td>Exporta además un reporte HTML.</td><td>—</td></tr>
+          <tr><td><code>--fail-on &lt;critical|high|cooldown|none&gt;</code></td><td>Código de salida 1 según el umbral.</td><td>none</td></tr>
+          <tr><td><code>--limit &lt;n&gt;</code></td><td>Filas por sección en terminal.</td><td>15</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="ci">
+  <div class="wrap ci">
+    <div>
+      <h2>Del terminal a tu CI <span class="soon">PRÓXIMAMENTE</span></h2>
+      <p>El mismo motor se empaquetará como GitHub Action: comenta en los PR cuando aparece una vulnerabilidad crítica o una versión que aún está en cooldown.</p>
+      <p>Mientras tanto, <code>--fail-on</code> y <code>--format json</code> bastan para integrarlo en cualquier pipeline.</p>
+    </div>
+    <div class="codebox"><pre><span class="c-g"># .github/workflows/audit.yml (cuando salga la Action)</span>
+<span class="c-c">- uses</span>: TU-USUARIO/depaudit-action@v1
+  <span class="c-c">with</span>:
+    <span class="c-c">fail-on</span>: critical
+    <span class="c-c">cooldown-hours</span>: 48</pre></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>depaudit · MIT · Datos de <a href="https://osv.dev">osv.dev</a>, npm y Packagist</span>
+    <span><a href="#">GitHub</a> · <a href="#">Changelog</a> · <a href="#">Reportar un problema</a></span>
+  </div>
+</footer>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === 'p-' + b.dataset.t); });
+  });
+});
+</script>
+</body>
+</html>
